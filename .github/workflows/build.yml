@@ -1,0 +1,75 @@
+name: Build EComSPX IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Project & Entry Point
+        run: |
+          mkdir -p Sources
+          mv ContentView.swift Sources/
+          cat << 'EOF' > Sources/EComSPXApp.swift
+          import SwiftUI
+          @main
+          struct EComSPXApp: App {
+              var body: some Scene {
+                  WindowGroup { ContentView() }
+              }
+          }
+          EOF
+          cat << 'EOF' > project.yml
+          name: EComSPX
+          options:
+            bundleIdPrefix: com.puwanat
+            deploymentTarget:
+              iOS: "16.0"
+          targets:
+            EComSPX:
+              type: application
+              platform: iOS
+              sources: [Sources]
+              settings:
+                base:
+                  INFOPLIST_KEY_CFBundleDisplayName: "อีซี่คอม เอสพีเอ็กซ์"
+                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
+                  INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+                  PRODUCT_BUNDLE_IDENTIFIER: com.puwanat.ecomspx
+                  MARKETING_VERSION: "1.0"
+                  CURRENT_PROJECT_VERSION: "1"
+                  SWIFT_VERSION: "5.0"
+                  CODE_SIGNING_ALLOWED: "NO"
+                  CODE_SIGNING_REQUIRED: "NO"
+                  CODE_SIGN_IDENTITY: ""
+          EOF
+
+      - name: Install XcodeGen & Build
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build \
+            -project EComSPX.xcodeproj \
+            -scheme EComSPX \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/EComSPX.app Payload/
+          zip -r EComSPX.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: EComSPX-IPA
+          path: EComSPX.ipa
